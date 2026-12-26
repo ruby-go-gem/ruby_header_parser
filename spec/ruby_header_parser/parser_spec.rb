@@ -11,6 +11,23 @@ RSpec.describe RubyHeaderParser::Parser do
 
     its(:count) { should be > 0 }
 
+    if Gem::Version.new(RUBY_VERSION) >= Gem::Version.new("4.1")
+      it "preserves both pointer levels of rb_int_parse_cstr endp" do
+        endp = definitions.find { |d| d.name == "rb_int_parse_cstr" }.args.fetch(2)
+        expect(endp).to eq argument(type: "char", name: "endp", pointer: :sref, length: 2)
+      end
+
+      %w[rb_typeddata_inherited_p rb_typeddata_is_kind_of].each do |name|
+        it "uses the inline return type for #{name}" do
+          expect(definitions.find { |d| d.name == name }.typeref.type).to eq "_Bool"
+        end
+      end
+
+      it "resolves the capacity type of rb_ary_new_capa", unless: RUBY_PLATFORM.include?("mswin") do
+        expect(definitions.find { |d| d.name == "rb_ary_new_capa" }.args.first.type).to eq "long"
+      end
+    end
+
     context "rb_define_method" do
       subject { definitions.find { |d| d.name == "rb_define_method" } }
 
@@ -235,6 +252,12 @@ RSpec.describe RubyHeaderParser::Parser do
 
   describe "#extract_static_inline_function_definitions" do
     subject(:definitions) { parser.extract_static_inline_function_definitions }
+
+    if Gem::Version.new(RUBY_VERSION) >= Gem::Version.new("4.1") && !RUBY_PLATFORM.include?("mswin")
+      it "resolves the return type of rb_array_len" do
+        expect(definitions.find { |d| d.name == "rb_array_len" }.typeref.type).to eq "long"
+      end
+    end
 
     its(:count) { should be > 0 }
 

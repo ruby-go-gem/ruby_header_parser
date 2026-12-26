@@ -44,6 +44,8 @@ module RubyHeaderParser
 
     def parse_definition_args: (String function_name, String? signature) -> Array[ArgumentDefinition]
 
+    def resolve_array_length_type: (String, String) -> String
+
     def create_typeref: (
         definition: String,
         function_name: String,
