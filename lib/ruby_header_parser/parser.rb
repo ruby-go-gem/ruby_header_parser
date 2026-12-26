@@ -233,6 +233,14 @@ module RubyHeaderParser
     def create_typeref(definition:, function_name:, typeref_field:, filepath:, line_num:)
       typeref_type = parse_typeref_type(definition:, function_name:, typeref_field:, filepath:, line_num:)
 
+      # Ruby 4.1 redirects these int declarations to bool inline functions via macros.
+      if %w[rb_typeddata_inherited_p rb_typeddata_is_kind_of].include?(function_name) &&
+         Gem::Version.new(RUBY_VERSION) >= Gem::Version.new("4.1")
+        typeref_type = "_Bool"
+      end
+
+      typeref_type = resolve_array_length_type(function_name, typeref_type)
+
       typeref_pointer = nil
       if typeref_type.match?(/\*+$/)
         typeref_type = typeref_type.gsub(/\*+$/, "").strip
@@ -311,6 +319,13 @@ module RubyHeaderParser
       )
     end
 
+    # Preserve the array API's long type where rb_len_t aliases long.
+    def resolve_array_length_type(function_name, type)
+      return type unless type == "rb_len_t" && %w[rb_array_len rb_ary_new_capa].include?(function_name)
+
+      RUBY_PLATFORM.include?("mswin") ? type : "long"
+    end
+
     # @param function_name [String]
     # @param arg_pos [Integer]
     # @param parts [Array<String>]
@@ -338,6 +353,7 @@ module RubyHeaderParser
         type = original_type
       end
 
+      type = resolve_array_length_type(function_name, type)
       length = pointer_length(original_type) if pointer == :sref
 
       [type, pointer, length]
